@@ -36,11 +36,24 @@ footer{background:#0d2d25;color:#b8c9bf;padding:38px 5%;font-size:11px;line-heig
 <section class="page" id="members"><div class="heading"><div class="wrap"><div class="eyebrow">One community</div><h1>Our Members</h1><p>A community united by learning, service and compassion.</p></div></div><div class="section wrap"><input class="search" placeholder="Search members..." oninput="renderPublic()"><div class="people" id="memberCards" style="margin-top:22px"></div><div class="notice">Only publish member information and photographs with their permission.</div></div></section>
 <section class="page" id="mainboard"><div class="heading"><div class="wrap"><div class="eyebrow">Leadership & service</div><h1>Meet the Mainboard</h1><p>Student leaders working together to serve our community.</p></div></div><div class="section wrap"><div class="people" id="boardCards"></div></div></section>
 <section class="page" id="announcements"><div class="heading"><div class="wrap"><div class="eyebrow">Official information</div><h1>Announcements</h1><p>Official notices, reminders and updates for the NurSS community.</p></div></div><div class="section wrap" id="announcementCards"></div></section>
-<section class="page" id="admin"><div id="loginView" class="login"><div class="eyebrow">Restricted access</div><h2>Admin Login</h2><p style="font-size:12px;color:#758078;line-height:1.6">Sign in to manage the NurSS website content.</p><label style="font-size:11px">Password</label><input id="adminPassword" type="password" placeholder="Enter admin password"><button class="primary" style="width:100%" onclick="login()">LOGIN TO DASHBOARD</button><p id="loginError" style="font-size:11px;color:#a33"></p><p style="font-size:10px;color:#9aa39d">Demo password: <b>nurss2026</b></p><button class="secondary" onclick="go('home')">← Back to website</button></div>
+<section class="page" id="admin"><div id="loginView" class="login"><div class="eyebrow">Restricted access</div><h2>Admin Login</h2><p style="font-size:12px;color:#758078;line-height:1.6">Sign in to manage the NurSS website content.</p><label style="font-size:11px">Email Address</label><input id="adminEmail" type="email" placeholder="Enter shared admin email" autocomplete="username"><label style="font-size:11px">Password</label><input id="adminPassword" type="password" placeholder="Enter shared admin password" autocomplete="current-password"><button class="primary" style="width:100%" onclick="login()">LOGIN TO DASHBOARD</button><p id="loginError" style="font-size:11px;color:#a33" role="alert"></p><button class="secondary" onclick="go('home')">← Back to website</button></div>
 <div id="dashboard" class="admin-shell hidden"><aside class="side"><h3>NURSS Admin</h3><p>Website management</p><button class="active" onclick="adminTab('overview',this)">▦ &nbsp; Overview</button><button onclick="adminTab('activities',this)">◷ &nbsp; Activities</button><button onclick="adminTab('news',this)">▤ &nbsp; News</button><button onclick="adminTab('members',this)">♙ &nbsp; Members</button><button onclick="adminTab('mainboard',this)">♧ &nbsp; Mainboard</button><button onclick="adminTab('announcements',this)">⚑ &nbsp; Announcements</button><button onclick="logout()">↪ &nbsp; Log out</button></aside><div class="admin-main"><div class="admin-top"><div><div class="eyebrow">Control centre</div><h1 id="adminTitle">Dashboard overview</h1><p>Manage the content displayed on the public NurSS website.</p></div><button class="secondary" onclick="go('home')">View public website ↗</button></div><div id="adminContent"></div></div></div></section>
 </main><footer><div class="wrap"><b>NURSS</b><p>Nursing Students' Society · Kulliyyah of Nursing<br>International Islamic University Malaysia, Kuantan Campus</p>© 2026 NURSS · COMPASSION · EXCELLENCE · UNITY</div></footer>
 <div class="modal-bg" id="modalBg"><div class="modal"><h2 id="modalTitle">Add item</h2><div class="formgrid" id="modalFields"></div><div class="modal-actions"><button class="secondary" onclick="closeModal()">CANCEL</button><button class="primary" onclick="saveItem()">SAVE CONTENT</button></div></div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
+/*
+  NURSS SUPABASE CONFIGURATION
+  Replace both placeholder strings with the Project URL and Publishable key
+  from Supabase. Never put a Secret/service_role key in this public website.
+*/
+const SUPABASE_URL = "vvlygzjyidmlldyhqvoc";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_DfsV3aEvEhl2waB4fPNjxw_Fx7i7oXt";
+const supabaseClient = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_PUBLISHABLE_KEY
+);
+
 const seed={
  activities:[{title:"Peer Learning Session",category:"Academic",date:"Coming soon",description:"A platform for nursing students to share knowledge, revision strategies and learning support.",image:""},{title:"Student Welfare Initiative",category:"Welfare",date:"Coming soon",description:"Initiatives that promote student wellbeing and a caring campus community.",image:""},{title:"Inter-Batch Activities",category:"Sports",date:"Coming soon",description:"Building friendships, teamwork and ukhuwah across nursing batches.",image:""}],
  news:[{title:"Highlights from NurSS",category:"Society update",date:"December 2026",description:"Share the latest achievements, activities and memorable moments from our society.",image:""}],
@@ -52,9 +65,65 @@ let db;try{db=JSON.parse(localStorage.getItem('nurssPortalData'))||structuredClo
 let activeTab='overview',editing=null;
 function persist(){localStorage.setItem('nurssPortalData',JSON.stringify(db));renderPublic();if(!document.getElementById('dashboard').classList.contains('hidden'))renderAdmin()}
 function go(id){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));document.getElementById(id).classList.add('active');document.getElementById('publicNav').style.display=id==='admin'?'none':'flex';window.scrollTo({top:0,behavior:'smooth'});if(id!=='admin')renderPublic()}
-function openAdmin(){go('admin');if(sessionStorage.getItem('nurssAdmin')==='yes'){document.getElementById('loginView').classList.add('hidden');document.getElementById('dashboard').classList.remove('hidden');renderAdmin()}}
-function login(){if(document.getElementById('adminPassword').value==='nurss2026'){sessionStorage.setItem('nurssAdmin','yes');document.getElementById('loginView').classList.add('hidden');document.getElementById('dashboard').classList.remove('hidden');renderAdmin()}else document.getElementById('loginError').textContent='Incorrect password. Please try again.'}
-function logout(){sessionStorage.removeItem('nurssAdmin');document.getElementById('dashboard').classList.add('hidden');document.getElementById('loginView').classList.remove('hidden');document.getElementById('adminPassword').value='';go('home')}
+async function openAdmin(){
+  go('admin');
+  const { data: { session }, error } = await supabaseClient.auth.getSession();
+  if(error){
+    document.getElementById('loginError').textContent = 'Unable to check login session. Please refresh and try again.';
+    return;
+  }
+  if(session){
+    document.getElementById('loginView').classList.add('hidden');
+    document.getElementById('dashboard').classList.remove('hidden');
+    renderAdmin();
+  } else {
+    document.getElementById('loginView').classList.remove('hidden');
+    document.getElementById('dashboard').classList.add('hidden');
+  }
+}
+
+async function login(){
+  const email = document.getElementById('adminEmail').value.trim();
+  const password = document.getElementById('adminPassword').value;
+  const errorBox = document.getElementById('loginError');
+  errorBox.textContent = '';
+
+  if(!email || !password){
+    errorBox.textContent = 'Please enter both email address and password.';
+    return;
+  }
+
+  const button = document.querySelector('#loginView button.primary');
+  button.disabled = true;
+  button.textContent = 'SIGNING IN...';
+
+  const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+
+  button.disabled = false;
+  button.textContent = 'LOGIN TO DASHBOARD';
+
+  if(error){
+    errorBox.textContent = 'Login failed. Please check your email and password.';
+    return;
+  }
+
+  document.getElementById('loginView').classList.add('hidden');
+  document.getElementById('dashboard').classList.remove('hidden');
+  renderAdmin();
+}
+
+async function logout(){
+  const { error } = await supabaseClient.auth.signOut();
+  if(error){
+    alert('Unable to log out. Please try again.');
+    return;
+  }
+  document.getElementById('dashboard').classList.add('hidden');
+  document.getElementById('loginView').classList.remove('hidden');
+  document.getElementById('adminPassword').value = '';
+  document.getElementById('loginError').textContent = '';
+  go('home');
+}
 function safe(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function img(x){return x.image?`<img src="${x.image}" alt="">`:'<span>NurSS</span>'}
 function card(x){return `<article class="card"><div class="photo">${img(x)}</div><div class="cardbody"><div class="meta">${safe(x.category)} · ${safe(x.date)}</div><h3>${safe(x.title)}</h3><p>${safe(x.description)}</p></div></article>`}
@@ -73,7 +142,7 @@ function adminTab(tab,btn){activeTab=tab;document.querySelectorAll('.side button
 function renderAdmin(){
  const names={overview:'Dashboard overview',activities:'Manage activities',news:'Manage news',members:'Manage members',mainboard:'Manage mainboard',announcements:'Manage announcements'};document.getElementById('adminTitle').textContent=names[activeTab];
  const root=document.getElementById('adminContent');
- if(activeTab==='overview'){root.innerHTML=`<div class="metric-grid">${[['Activities',db.activities.length],['News articles',db.news.length],['Members',db.members.length],['Announcements',db.announcements.length]].map(a=>`<div class="metric"><b>${a[1]}</b><span>${a[0]}</span></div>`).join('')}</div><div class="panel"><h2>Welcome to NurSS Admin</h2><p style="font-size:12px;color:#718078;line-height:1.8">Use the sidebar to manage website content. Changes are saved in this browser and will appear on the public website when opened using this same browser and device.</p><div class="notice">Important: this is a local prototype. It does not sync content between different devices or provide secure multi-user authentication.</div></div>`;return}
+ if(activeTab==='overview'){root.innerHTML=`<div class="metric-grid">${[['Activities',db.activities.length],['News articles',db.news.length],['Members',db.members.length],['Announcements',db.announcements.length]].map(a=>`<div class="metric"><b>${a[1]}</b><span>${a[0]}</span></div>`).join('')}</div><div class="panel"><h2>Welcome to NurSS Admin</h2><p style="font-size:12px;color:#718078;line-height:1.8">Use the sidebar to manage website content. Admin sign-in is handled by Supabase. Content is currently saved in this browser only.</p><div class="notice">Important: Supabase secures the admin sign-in, but website content still uses local browser storage. Changes do not sync between different devices yet.</div></div>`;return}
  const list=db[activeTab];root.innerHTML=`<div class="panel"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2>${names[activeTab]}</h2><button class="primary" onclick="openForm()">+ ADD NEW</button></div>${list.map((x,i)=>`<div class="data-row"><div><strong>${safe(x.title)}</strong><small>${safe(x.category)} · ${safe(x.date)}</small></div><div class="admin-actions"><button class="secondary" onclick="openForm(${i})">EDIT</button><button class="secondary danger" onclick="removeItem(${i})">DELETE</button></div></div>`).join('')||'<p style="color:#87928b;font-size:12px">No entries yet. Click Add New to create one.</p>'}</div>`;
 }
 function openForm(index=null){editing=index;const x=index===null?{}:db[activeTab][index];document.getElementById('modalTitle').textContent=(index===null?'Add ':'Edit ')+activeTab.slice(0,-1);let fields='';
