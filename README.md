@@ -1,2 +1,7 @@
-# nurss-official-website
-Official Website of Nursing Students' Society, IIUM
+nurss-official-website/
+│
+├── index.html
+├── README.md
+│
+└── images/
+    └── LOGO NURSS OFFICIAL.png
